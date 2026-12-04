@@ -195,6 +195,18 @@ public class SettingsActivity extends AppCompatActivity
 			prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
 
 			setPreferencesFromResource(R.xml.settings, rootKey);
+            if (rootKey == null) {
+                Preference update = new Preference(requireContext());
+                update.setKey("obd_plus_update");
+                update.setTitle(R.string.obd_update_title);
+                update.setSummary(getString(R.string.obd_update_installed, BuildConfig.VERSION_NAME));
+                update.setOrder(-100);
+                update.setOnPreferenceClickListener(pref -> {
+                    startActivity(new Intent(requireContext(), UpdateActivity.class));
+                    return true;
+                });
+                getPreferenceScreen().addPreference(update);
+            }
 
 			for (String key : extKeys)
 			{
