@@ -1,0 +1,88 @@
+name: OBD+ signed APK
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a public GitHub Release"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: obdplus-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'Gitskrap/OBD-' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Restore private signing key
+        env:
+          KEY_B64: ${{ secrets.OBDPLUS_KEYSTORE_BASE64 }}
+          OBDPLUS_SIGNING_PASSWORD: ${{ secrets.OBDPLUS_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEY_B64" && test -n "$OBDPLUS_SIGNING_PASSWORD"
+          umask 077
+          printf '%s' "$KEY_B64" | base64 --decode > "$RUNNER_TEMP/obdplus.p12"
+          keytool -list -keystore "$RUNNER_TEMP/obdplus.p12" -storetype PKCS12 -storepass:env OBDPLUS_SIGNING_PASSWORD -alias obdplus >/dev/null
+      - name: Build and test signed release
+        env:
+          OBDPLUS_SIGNING_PASSWORD: ${{ secrets.OBDPLUS_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export OBDPLUS_SIGNING_STORE="$RUNNER_TEMP/obdplus.p12"
+          ./gradlew :androbd:testDebugUnitTest :androbd:lintRelease :androbd:assembleRelease --no-daemon
+      - name: Verify APK and generate update metadata
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp androbd/build/outputs/apk/release/androbd-release.apk dist/OBDPlus.apk
+          tool=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$tool" verify --verbose --print-certs dist/OBDPlus.apk
+          python3 - <<'PY'
+          import hashlib, json, pathlib, re
+          text = pathlib.Path('androbd/build.gradle').read_text()
+          code = int(re.search(r"versionCode\s+(\d+)", text).group(1))
+          name = re.search(r"versionName\s+'([0-9]+\.[0-9]+\.[0-9]+)'", text).group(1)
+          apk = pathlib.Path('dist/OBDPlus.apk')
+          digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+          pathlib.Path('dist/update.json').write_text(json.dumps(dict(versionCode=code, versionName=name, apk=apk.name, sha256=digest))+'\n')
+          pathlib.Path('dist/SHA256SUMS').write_text(digest+'  '+apk.name+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OBDPlus-signed
+          path: dist/
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/obdplus.p12"
+  publish:
+    needs: build
+    if: inputs.publish == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OBDPlus-signed
+          path: dist
+      - name: Publish new immutable version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(python3 -c 'import json; print(json.load(open("dist/update.json"))["versionName"])')"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Version already published; increment versionCode and versionName."
+            exit 1
+          fi
+          gh release create "$tag" dist/OBDPlus.apk dist/update.json dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OBD+ $tag" --notes "Signed APK with SHA-256 and in-app update metadata."
