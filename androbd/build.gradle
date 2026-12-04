@@ -10,10 +10,11 @@ android {
     }
 
     defaultConfig {
+        applicationId 'fr.gitskrap.obdplus'
         minSdk 23
         targetSdkVersion 37
-        versionCode 30002
-        versionName 'V3.0.2'
+        versionCode 1
+        versionName '1.0.0'
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -35,8 +36,22 @@ android {
         baseline = file("lint-baseline.xml")
     }
 
+    def signingStore = System.getenv('OBDPLUS_SIGNING_STORE')
+    if (signingStore) {
+        signingConfigs {
+            permanent {
+                storeFile file(signingStore)
+                storeType 'PKCS12'
+                storePassword System.getenv('OBDPLUS_SIGNING_PASSWORD')
+                keyAlias 'obdplus'
+                keyPassword System.getenv('OBDPLUS_SIGNING_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (signingStore) signingConfig signingConfigs.permanent
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
