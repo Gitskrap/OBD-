@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obd_update_title">App update</string>
+    <string name="obd_update_installed">Installed version: %1$s</string>
+    <string name="obd_update_check">Check for updates</string>
+    <string name="obd_update_download">Download update</string>
+    <string name="obd_update_checking">Checking GitHub…</string>
+    <string name="obd_update_current">You already have the latest version.</string>
+    <string name="obd_update_available">Version %1$s is available.</string>
+    <string name="obd_update_check_failed">No verified release found. Try again later.</string>
+    <string name="obd_update_downloading">Downloading and verifying…</string>
+    <string name="obd_update_install">Install update</string>
+    <string name="obd_update_verified">APK verified. Confirm installation in Android.</string>
+    <string name="obd_update_permission">Allow OBD+ to install apps, then return and tap Install update.</string>
+    <string name="obd_update_download_failed">Download or verification failed. Nothing was installed.</string>
+    <string name="obd_update_install_failed">Unable to launch the Android installer.</string>
+</resources>
